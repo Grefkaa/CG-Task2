@@ -4,9 +4,33 @@ import java.awt.image.BufferedImage;
 import javax.swing.ImageIcon;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 
 public class Main {
+    static BufferedImage createTriangleDemoImage() {
+        BufferedImage image = new BufferedImage(384, 288, BufferedImage.TYPE_INT_RGB);
+
+        // Три основных цвета смешиваются поровну в центре тяжести.
+        Rasterization.fillTriangle(image, 127, 30, Color.RED,
+                18, 246, Color.GREEN, 242, 246, Color.BLUE);
+
+        // Два треугольника с общим ребром: цвета его концов у обоих совпадают.
+        Color gold = new Color(255, 204, 82);
+        Color coral = new Color(247, 87, 98);
+        Color violet = new Color(135, 89, 235);
+        Color cyan = new Color(62, 225, 222);
+        Rasterization.fillTriangle(image, 258, 52, gold,
+                360, 52, coral, 360, 141, violet);
+        Rasterization.fillTriangle(image, 258, 52, gold,
+                258, 141, cyan, 360, 141, violet);
+
+        // Узкий наклонный треугольник с вершинами на трёх разных строках.
+        Rasterization.fillTriangle(image, 255, 244, cyan,
+                354, 175, coral, 333, 230, gold);
+        return image;
+    }
+
     static BufferedImage createDemoImage() {
         BufferedImage image = new BufferedImage(256, 192, BufferedImage.TYPE_INT_RGB);
 
@@ -30,15 +54,21 @@ public class Main {
         return image;
     }
 
+    private static JLabel pixelView(BufferedImage image, int scale) {
+        Image enlarged = image.getScaledInstance(image.getWidth() * scale,
+                image.getHeight() * scale, Image.SCALE_REPLICATE);
+        return new JLabel(new ImageIcon(enlarged));
+    }
+
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
-            BufferedImage image = createDemoImage();
-            int scale = 3;
-            Image enlarged = image.getScaledInstance(image.getWidth() * scale,
-                    image.getHeight() * scale, Image.SCALE_REPLICATE);
-            JFrame frame = new JFrame("Растеризация отрезков с градиентом");
+            JTabbedPane tabs = new JTabbedPane();
+            tabs.addTab("Треугольники", pixelView(createTriangleDemoImage(), 2));
+            tabs.addTab("Отрезки", pixelView(createDemoImage(), 3));
+
+            JFrame frame = new JFrame("Растеризация и интерполяция цвета");
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            frame.setContentPane(new JLabel(new ImageIcon(enlarged)));
+            frame.setContentPane(tabs);
             frame.setResizable(false);
             frame.pack();
             frame.setLocationRelativeTo(null);
