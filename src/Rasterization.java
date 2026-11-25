@@ -9,11 +9,6 @@ public final class Rasterization {
 
     private record Vertex(int x, int y, Color color) {}
 
-    /**
-     * Заполняет треугольник горизонтальными строками, включая пиксели на рёбрах.
-     * Целые координаты обозначают центры пикселей. Вершины можно передать в любом
-     * порядке. Треугольник нулевой площади не закрашивает ни одного пикселя.
-     */
     public static void fillTriangle(BufferedImage image, int x0, int y0, Color color0,
                                     int x1, int y1, Color color1, int x2, int y2, Color color2) {
         Vertex[] vertices = {
@@ -30,8 +25,6 @@ public final class Rasterization {
         int lastY = Math.min(image.getHeight() - 1, bottom.y);
         boolean longEdgeOnLeft = area > 0;
         for (int y = firstY; y <= lastY; y++) {
-            // Длинное ребро одно для обеих половин. Горизонтальное ребро
-            // никогда не используется для деления, а средняя строка рисуется один раз.
             boolean upperHalf = y < middle.y || middle.y == bottom.y;
             Vertex from = upperHalf ? top : middle;
             Vertex to = upperHalf ? middle : bottom;
@@ -43,8 +36,6 @@ public final class Rasterization {
                 continue;
             }
 
-            // Барицентрические веса равны удвоенным площадям трёх подтреугольников,
-            // делённым на area. Вдоль строки их числители меняются с постоянным шагом.
             double weightTop = twiceArea(middle, bottom, left, y);
             double weightMiddle = twiceArea(bottom, top, left, y);
             double weightBottom = twiceArea(top, middle, left, y);
@@ -67,7 +58,6 @@ public final class Rasterization {
 
     private static int scanlineLimit(Vertex from, Vertex to, int y, boolean left) {
         long height = (long) to.y - from.y;
-        // x(y) как дробь: слева нужно округлять вверх, справа — вниз.
         long numerator = ((long) to.y - y) * from.x + ((long) y - from.y) * to.x;
         return (int) (left ? Math.ceilDiv(numerator, height) : Math.floorDiv(numerator, height));
     }
@@ -75,8 +65,6 @@ public final class Rasterization {
     private static double twiceArea(Vertex a, Vertex b, int x, int y) {
         double dx = (long) b.x - a.x, dy = (long) b.y - a.y;
         double px = (long) x - a.x, py = (long) y - a.y;
-        // Определитель dx * py - dy * px. Учитываем потерянные при умножении
-        // младшие разряды для почти коллинеарных точек с большими координатами.
         double product = dy * px;
         return Math.fma(dx, py, -product) + Math.fma(-dy, px, product);
     }
@@ -85,13 +73,8 @@ public final class Rasterization {
         return (int) Math.round((a * wa + b * wb + c * wc) / area);
     }
 
-    /**
-     * Рисует отрезок с линейным переходом цвета между концами.
-     * Если концы совпадают, пиксель получает начальный цвет.
-     */
     public static void drawLine(BufferedImage image, int x0, int y0, Color startColor,
                                 int x1, int y1, Color endColor) {
-        // Единый порядок обхода даёт тот же растр при перестановке концов.
         if (x0 > x1 || (x0 == x1 && y0 > y1)) {
             drawLine(image, x1, y1, endColor, x0, y0, startColor);
             return;
@@ -115,7 +98,6 @@ public final class Rasterization {
                 return;
             }
 
-            // Оба решения о сдвиге принимаются по одной и той же ошибке.
             long twiceError = 2 * error;
             if (twiceError >= -dy) {
                 error -= dy;
@@ -138,7 +120,6 @@ public final class Rasterization {
     }
 
     private static int interpolate(int start, int end, long step, long steps) {
-        // Прибавляем половину знаменателя для округления к ближайшему целому.
         return (int) ((start * (steps - step) + end * step + steps / 2) / steps);
     }
 }

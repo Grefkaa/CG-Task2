@@ -11,11 +11,9 @@ public class Main {
     static BufferedImage createTriangleDemoImage() {
         BufferedImage image = new BufferedImage(384, 288, BufferedImage.TYPE_INT_RGB);
 
-        // Три основных цвета смешиваются поровну в центре тяжести.
         Rasterization.fillTriangle(image, 127, 30, Color.RED,
                 18, 246, Color.GREEN, 242, 246, Color.BLUE);
 
-        // Два треугольника с общим ребром: цвета его концов у обоих совпадают.
         Color gold = new Color(255, 204, 82);
         Color coral = new Color(247, 87, 98);
         Color violet = new Color(135, 89, 235);
@@ -25,7 +23,6 @@ public class Main {
         Rasterization.fillTriangle(image, 258, 52, gold,
                 258, 141, cyan, 360, 141, violet);
 
-        // Узкий наклонный треугольник с вершинами на трёх разных строках.
         Rasterization.fillTriangle(image, 255, 244, cyan,
                 354, 175, coral, 333, 230, gold);
         return image;
@@ -34,7 +31,6 @@ public class Main {
     static BufferedImage createDemoImage() {
         BufferedImage image = new BufferedImage(256, 192, BufferedImage.TYPE_INT_RGB);
 
-        // Обход контура включает все восемь октантов и отрезки вдоль обеих осей.
         int[][] vertices = {
                 {108, 23}, {148, 23}, {182, 42}, {201, 76},
                 {201, 116}, {182, 150}, {148, 169}, {108, 169},
