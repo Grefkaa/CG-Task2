@@ -6,7 +6,6 @@ import cg.raster.Vertex;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 
-/** Совместимость с исходным API учебного проекта. Для нового кода используйте cg.raster. */
 public final class Rasterization {
     private Rasterization() {}
 

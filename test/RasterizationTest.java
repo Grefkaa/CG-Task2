@@ -1,12 +1,22 @@
+import cg.raster.BoundingBoxTriangleRasterizer;
+import cg.raster.LineRasterizer;
 import cg.raster.PixelSurface;
+import cg.raster.ScanlineTriangleRasterizer;
 import cg.raster.TriangleRasterizer;
 import cg.raster.Vertex;
+import java.util.Random;
 
 public class RasterizationTest {
     private static final int RED = 0xFFFF0000;
     private static final int GREEN = 0xFF00FF00;
     private static final int BLUE = 0xFF0000FF;
     private static final int WHITE = 0xFFFFFFFF;
+
+    private final TriangleRasterizer rasterizer;
+
+    private RasterizationTest(TriangleRasterizer rasterizer) {
+        this.rasterizer = rasterizer;
+    }
 
     // Собственная поверхность обнаруживает любую попытку записи за границей строки или столбца.
     private static final class TestSurface implements PixelSurface {
@@ -29,16 +39,32 @@ public class RasterizationTest {
     };
 
     public static void main(String[] args) {
+        TriangleRasterizer scanline = new ScanlineTriangleRasterizer();
+        TriangleRasterizer boundingBox = new BoundingBoxTriangleRasterizer();
+        new RasterizationTest(scanline).testContract();
+        new RasterizationTest(boundingBox).testContract();
+        compareRasters(scanline, boundingBox);
+        testLineOnArraySurface();
+        System.out.println("Triangle and array surface tests passed.");
+    }
+
+    private static void testLineOnArraySurface() {
+        TestSurface surface = new TestSurface(2, 1);
+        LineRasterizer.draw(surface, new Vertex(-1, 0, RED), new Vertex(1, 0, BLUE));
+        expectPixel(surface, 0, 0, 0xFF800080);
+        expectPixel(surface, 1, 0, BLUE);
+    }
+
+    private void testContract() {
         testGradient();
         testCoverage();
         testAdjacentTriangles();
         testClipping();
         testExtremeCoordinates();
         testEmptySurfaceAndNullArguments();
-        System.out.println("Triangle rasterization tests passed.");
     }
 
-    private static void testGradient() {
+    private void testGradient() {
         int red = 0x20FF0000;
         int green = 0x8000FF00;
         int blue = 0xE00000FF;
@@ -63,7 +89,7 @@ public class RasterizationTest {
         }
     }
 
-    private static void testCoverage() {
+    private void testCoverage() {
         checkMask(white(1, 1), white(5, 1), white(3, 5),
                 ".......", ".#####.", "..###..", "..###..", "...#...", "...#...");
         checkMask(white(1, 1), white(5, 2), white(2, 3),
@@ -75,7 +101,7 @@ public class RasterizationTest {
         checkMask(white(1, 1), white(1, 1), white(1, 1), "....", "....");
     }
 
-    private static void testClipping() {
+    private void testClipping() {
         checkMask(white(-3, -3), white(7, -3), white(-3, 7),
                 "#####", "####.", "###..", "##...", "#....");
         checkMask(white(-5, 1), white(-3, 3), white(-1, 0), "....", "....");
@@ -99,19 +125,30 @@ public class RasterizationTest {
         }
     }
 
-    private static void testAdjacentTriangles() {
+    private void testAdjacentTriangles() {
         // Соседние треугольники делят диагональ. Внутри квадрата нет разрывов.
         TestSurface image = new TestSurface(6, 6);
-        TriangleRasterizer.fill(image, new Vertex(1, 1, RED), new Vertex(4, 1, RED), new Vertex(4, 4, RED));
-        TriangleRasterizer.fill(image, new Vertex(1, 1, BLUE), new Vertex(1, 4, BLUE), new Vertex(4, 4, BLUE));
+        rasterizer.render(image, new Vertex(1, 1, RED), new Vertex(4, 1, RED), new Vertex(4, 4, RED));
+        rasterizer.render(image, new Vertex(1, 1, BLUE), new Vertex(1, 4, BLUE), new Vertex(4, 4, BLUE));
         for (int y = 1; y <= 4; y++) {
             for (int x = 1; x <= 4; x++) {
-                expectPixel(image, x, y, x > y ? RED : BLUE);
+                int expectedColor = BLUE;
+                if (x > y) {
+                    expectedColor = RED;
+                }
+                expectPixel(image, x, y, expectedColor);
             }
         }
     }
 
-    private static void testExtremeCoordinates() {
+    private void testExtremeCoordinates() {
+        // Середина длинного ребра. Значение синего 46,5 должно округлиться до 47.
+        int size = 10_000_001;
+        TestSurface midpoint = new TestSurface(1, 1);
+        rasterizer.render(midpoint, new Vertex(-size, 0, 0xFF00002E),
+                new Vertex(size, 0, 0xFF00002F), white(0, size));
+        expectPixel(midpoint, 0, 0, 0xFF00002F);
+
         // Диагональ x = y пересекает холст. Удвоенная площадь больше Long.MAX_VALUE.
         int min = Integer.MIN_VALUE;
         int max = Integer.MAX_VALUE;
@@ -126,15 +163,15 @@ public class RasterizationTest {
         return new Vertex(x, y, WHITE);
     }
 
-    private static void testEmptySurfaceAndNullArguments() {
+    private void testEmptySurfaceAndNullArguments() {
         Vertex a = white(0, 0), b = white(1, 0), c = white(0, 1);
-        TriangleRasterizer.fill(new TestSurface(0, 4), a, b, c);
-        TriangleRasterizer.fill(new TestSurface(4, 0), a, b, c);
+        rasterizer.render(new TestSurface(0, 4), a, b, c);
+        rasterizer.render(new TestSurface(4, 0), a, b, c);
         TestSurface target = new TestSurface(2, 2);
-        expectNullPointer(() -> TriangleRasterizer.fill(null, a, b, c));
-        expectNullPointer(() -> TriangleRasterizer.fill(target, null, b, c));
-        expectNullPointer(() -> TriangleRasterizer.fill(target, a, null, c));
-        expectNullPointer(() -> TriangleRasterizer.fill(target, a, b, null));
+        expectNullPointer(() -> rasterizer.render(null, a, b, c));
+        expectNullPointer(() -> rasterizer.render(target, null, b, c));
+        expectNullPointer(() -> rasterizer.render(target, a, null, c));
+        expectNullPointer(() -> rasterizer.render(target, a, b, null));
         expectNullPointer(() -> PixelSurface.of(null));
         expectNullPointer(() -> new Vertex(0, 0, null));
     }
@@ -148,21 +185,25 @@ public class RasterizationTest {
         throw new AssertionError("Expected NullPointerException");
     }
 
-    private static void checkMask(Vertex a, Vertex b, Vertex c, String... rows) {
+    private void checkMask(Vertex a, Vertex b, Vertex c, String... rows) {
         Vertex[] triangle = {a, b, c};
         for (int[] order : ORDERS) {
             TestSurface image = render(rows[0].length(), rows.length, triangle, order);
             for (int y = 0; y < rows.length; y++) {
                 for (int x = 0; x < rows[y].length(); x++) {
-                    expectPixel(image, x, y, rows[y].charAt(x) == '#' ? WHITE : 0);
+                    int expectedColor = 0;
+                    if (rows[y].charAt(x) == '#') {
+                        expectedColor = WHITE;
+                    }
+                    expectPixel(image, x, y, expectedColor);
                 }
             }
         }
     }
 
-    private static TestSurface render(int width, int height, Vertex[] vertices, int[] order) {
+    private TestSurface render(int width, int height, Vertex[] vertices, int[] order) {
         TestSurface image = new TestSurface(width, height);
-        TriangleRasterizer.fill(image, vertices[order[0]], vertices[order[1]], vertices[order[2]]);
+        rasterizer.render(image, vertices[order[0]], vertices[order[1]], vertices[order[2]]);
         return image;
     }
 
@@ -171,6 +212,31 @@ public class RasterizationTest {
         if (actual != expected) {
             throw new AssertionError(String.format("Pixel (%d, %d): expected %08X, got %08X",
                     x, y, expected, actual));
+        }
+    }
+
+    private static void compareRasters(TriangleRasterizer first, TriangleRasterizer second) {
+        Random random = new Random(8032);
+        for (int i = 0; i < 500; i++) {
+            Vertex[] vertices = new Vertex[3];
+            for (int j = 0; j < vertices.length; j++) {
+                int x = random.nextInt(-8, 24);
+                int y = random.nextInt(-8, 24);
+                if (i >= 400) {
+                    x = random.nextInt();
+                    y = random.nextInt();
+                }
+                vertices[j] = new Vertex(x, y, random.nextInt());
+            }
+            TestSurface expected = new TestSurface(16, 16);
+            TestSurface actual = new TestSurface(16, 16);
+            first.render(expected, vertices[0], vertices[1], vertices[2]);
+            second.render(actual, vertices[0], vertices[1], vertices[2]);
+            for (int y = 0; y < actual.height(); y++) {
+                for (int x = 0; x < actual.width(); x++) {
+                    expectPixel(actual, x, y, expected.pixels[y][x]);
+                }
+            }
         }
     }
 }
